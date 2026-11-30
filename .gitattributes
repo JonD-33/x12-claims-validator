@@ -1,0 +1,3 @@
+# Keep sample X12 files byte for byte as written. The parser accepts any line endings,
+# but the samples should look the same on every machine.
+*.x12 -text
