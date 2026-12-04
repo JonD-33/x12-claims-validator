@@ -287,6 +287,65 @@ def test_duplicate_claim_id_is_a_warning():
     assert report.claims == 2
 
 
+# --- duplicate service lines ----------------------------------------------------------------
+def _second_line_as(procedure, date="20260110"):
+    """The clean claim with line 2 changed to ``procedure`` on ``date`` (line 1 is HC:99213 on 20260110)."""
+    segments = set_element(CLAIM_837, "SV1", 1, procedure, occurrence=2)
+    return set_element(segments, "DTP", 3, date, qualifier="472", occurrence=2)
+
+
+def test_same_procedure_same_date_is_a_duplicate_line_warning():
+    report = validate(x12(_second_line_as("HC:99213")))
+    assert report.codes() == {"DUPLICATE_SERVICE_LINE"} and report.is_valid
+    issue = report.issues[0]
+    assert (issue.severity, issue.location, issue.segment) == ("warning", "SV101", 20)
+    assert "line 2" in issue.message and "line 1" in issue.message and "2026-01-10" in issue.message
+
+
+@pytest.mark.parametrize("procedure, date", [
+    ("HC:99213", "20260111"),          # same code, the next day
+    ("HC:99214", "20260110"),          # different code, same day
+    ("HC:99213:76", "20260110"),       # repeat procedure modifier
+    ("HC:99213:25", "20260110"),       # any other modifier makes it a different service
+])
+def test_not_a_duplicate_line(procedure, date):
+    assert codes(_second_line_as(procedure, date)) == set()
+
+
+def test_modifier_order_does_not_hide_a_duplicate():
+    segments = set_element(CLAIM_837, "SV1", 1, "HC:99213:25:59", occurrence=1)
+    segments = set_element(segments, "SV1", 1, "HC:99213:59:25", occurrence=2)
+    assert codes(segments) == {"DUPLICATE_SERVICE_LINE"}
+
+
+def test_date_range_and_single_day_are_different_dates():
+    segments = _second_line_as("HC:99213")
+    segments = set_element(segments, "DTP", 2, "RD8", qualifier="472", occurrence=2)
+    segments = set_element(segments, "DTP", 3, "20260110-20260111", qualifier="472", occurrence=2)
+    assert codes(segments) == set()
+
+
+def test_duplicate_found_with_claim_level_date():
+    segments = without(_second_line_as("HC:99213"), "DTP*472")
+    segments = insert_after(segments, "HI*", "DTP*472*D8*20260110")
+    assert codes(segments) == {"DUPLICATE_SERVICE_LINE"}
+
+
+def test_third_copy_points_back_to_the_first_line():
+    segments = insert_after(_second_line_as("HC:99213"), "DTP*472", "LX*3",
+                            "SV1*HC:99213*100*UN*1***1", "DTP*472*D8*20260110", occurrence=2)
+    segments = set_element(segments, "CLM", 2, "250")
+    report = validate(x12(segments))
+    assert [i.code for i in report.issues] == ["DUPLICATE_SERVICE_LINE"] * 2
+    assert all("the same as line 1" in i.message for i in report.issues)
+
+
+def test_same_line_on_two_different_claims_is_not_a_duplicate_line():
+    claim = [s.replace("PT1001", "PT1009") for s in CLAIM_837[13:21]]
+    segments = insert_after(CLAIM_837, "DTP*472", *claim, occurrence=2)
+    assert codes(segments) == set()
+
+
 def test_empty_hi_element_is_skipped():
     segments = [("HI*ABK:J0300**ABF:R509" if s.startswith("HI*") else s) for s in CLAIM_837]
     assert codes(segments) == set()

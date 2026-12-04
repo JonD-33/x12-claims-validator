@@ -4,9 +4,9 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-11-30 |
+| Date | 2026-12-03 |
 | Environment | Linux, Python 3.13, pytest 9.1, pytest-cov 7 (also run on Python 3.10) |
-| Result | **262 passed · 0 failed** in under 1 second |
+| Result | **272 passed · 0 failed** in under 1 second |
 | Code coverage | **99%** (statements) |
 
 | Suite | Tests | Passed |
@@ -14,7 +14,7 @@
 | Parser | 23 | 23 |
 | Values | 59 | 59 |
 | Envelope | 32 | 32 |
-| 837P claims | 75 | 75 |
+| 837P claims | 85 | 85 |
 | 835 remittance | 40 | 40 |
 | Sample files | 25 | 25 |
 | Command line | 8 | 8 |
@@ -57,3 +57,4 @@ Windows results come from the GitHub Actions run (see the badge on the README).
 | NPI check digit | 6 |
 | SE01 segment count | 3 |
 | Claim balance (CLP03) | 2 |
+| Duplicate service line | 4 |

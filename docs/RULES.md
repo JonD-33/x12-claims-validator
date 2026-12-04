@@ -67,6 +67,7 @@ file still passes unless `--strict` is used.
 | `FUTURE_DATE` | error | DTP03 | Date of service is after the file was created (GS04) |
 | `BIRTH_AFTER_SERVICE` | error | DTP03 | Date of service is before the patient's birth date (DMG02) |
 | `DUPLICATE_CLAIM_ID` | warning | CLM01 | The same claim ID appears twice in one transaction set |
+| `DUPLICATE_SERVICE_LINE` | warning | SV101 | Two service lines of one claim bill the same procedure code with the same modifiers (in any order) on the same date of service. Payers usually deny the second line as a duplicate; a real repeat is told apart with a modifier such as 76, 77 or 91. A warning, not an error, because the file is still well formed |
 
 ### Element rules
 

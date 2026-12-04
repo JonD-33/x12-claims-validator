@@ -226,6 +226,7 @@ def _check_claim(tx: Transaction, claim: Claim, birth: date | None, report: Repo
     claim_date = find(claim.segments, "DTP", "472")
     line_total = Decimal(0)
     totals_ok = True
+    billed: dict[tuple, int] = {}       # (procedure, modifiers, dates) -> first line number
     for number, line in enumerate(claim.lines, start=1):
         sv1 = find(line.segments, "SV1")
         if sv1 is None:
@@ -257,6 +258,7 @@ def _check_claim(tx: Transaction, claim: Claim, birth: date | None, report: Repo
             report.error("BIRTH_AFTER_SERVICE", dtp, "DTP03",
                          f"{where} line {number}: date of service {start:%Y-%m-%d} is before the "
                          f"patient's birth date ({birth:%Y-%m-%d})")
+        _check_duplicate_line(sv1, dates, number, billed, where, report)
 
     # The claim total must equal the sum of its line charges.
     total = values.amount(clm.get(2))
@@ -301,6 +303,33 @@ def _check_procedure(sv1: Segment, where: str, report: Report) -> None:
     if not (len(code) == 5 and code.isalnum()):
         report.error("INVALID_CODE", sv1, "SV101-2",
                      f"{where}: procedure code {code!r} must be 5 letters or digits (e.g. 99213)")
+
+
+def _check_duplicate_line(sv1: Segment, dates: tuple[date, date], number: int,
+                          billed: dict[tuple, int], where: str, report: Report) -> None:
+    """Warn when a line bills the same procedure, with the same modifiers, on the same date
+    as an earlier line of the same claim.
+
+    Payers usually deny the second line as a duplicate. A real repeat (the same test run twice
+    in a day, for example) is told apart with a modifier such as 76, 77 or 91, so different
+    modifiers mean it is not a duplicate. Modifier order doesn't matter: ``99213:25:59`` and
+    ``99213:59:25`` are the same.
+    """
+    parts = sv1.components(1)
+    if len(parts) < 2 or not parts[1]:
+        return                                  # no procedure code: reported elsewhere
+    modifiers = tuple(sorted(m for m in parts[2:6] if m))
+    key = (parts[0], parts[1], modifiers, dates)
+    first = billed.setdefault(key, number)
+    if first == number:
+        return
+    start, end = dates
+    when = f"{start:%Y-%m-%d}" if start == end else f"{start:%Y-%m-%d} to {end:%Y-%m-%d}"
+    mods = f"modifiers {', '.join(modifiers)}" if modifiers else "no modifiers"
+    report.warning("DUPLICATE_SERVICE_LINE", sv1, "SV101",
+                   f"{where} line {number} bills procedure {parts[1]} ({mods}) on {when}, "
+                   f"the same as line {first}; payers usually deny this as a duplicate unless a "
+                   f"modifier such as 76, 77 or 91 shows it was a real repeat")
 
 
 def _check_pointers(sv1: Segment, count: int, where: str, report: Report) -> None:

@@ -9,7 +9,7 @@ invalid NPIs, with the exact segment and element that's wrong (for example `seg 
 A passion project for digging into how claims and payments really move between a clinic and a
 health plan.
 
-**262 tests · 262 passing · 99% code coverage · no third-party runtime dependencies**
+**272 tests · 272 passing · 99% code coverage · no third-party runtime dependencies**
 
 ```text
 > python -m x12validator samples\invalid\835_service_out_of_balance.x12
@@ -44,6 +44,7 @@ hand.
 | Clearinghouse rejects the whole file | `CONTROL_NUMBER_MISMATCH`, `SEGMENT_COUNT`, `MISSING_TRAILER`, `ISA_FORMAT` |
 | Payer rejects the claim up front | `CLAIM_TOTAL_MISMATCH`, `INVALID_NPI`, `MISSING_LOOP`, `INVALID_DIAGNOSIS` |
 | Line denied for "no diagnosis" | `DIAGNOSIS_POINTER` (SV107 points at a code that isn't there) |
+| Line denied as a duplicate | `DUPLICATE_SERVICE_LINE` (same procedure and modifiers billed twice on one date) |
 | Claim denied for date problems | `INVALID_DATE`, `FUTURE_DATE`, `BIRTH_AFTER_SERVICE` |
 | Payment can't be auto-posted | `SERVICE_BALANCE`, `CLAIM_BALANCE`, `PAYMENT_TOTAL_MISMATCH` |
 | Patient billed the wrong amount | `PATIENT_RESP_MISMATCH` (CLP05 vs PR adjustments) |
@@ -66,7 +67,7 @@ per line, and the separators are read from the ISA, so `*`, `|`, `:`, `>` and `~
 |---|---|
 | Envelope | ISA is fixed width, ISA13 = IEA02, GS06 = GE02, ST02 = SE02, SE01/GE01/IEA01 counts, GS01 fits ST01, ST03 = GS08, dates and times |
 | 837P loops | Submitter and receiver, billing provider (2000A/2010AA), subscriber (2000B/2010BA/2010BB), optional patient (2000C), claims (2300) with HI and service lines (2400). HL IDs count up and point at the right parent |
-| 837P rules | Claim total = sum of line charges, valid ICD-10 codes, diagnosis pointers, procedure codes, dates are real and not in the future or before birth, NPI check digit |
+| 837P rules | Claim total = sum of line charges, valid ICD-10 codes, diagnosis pointers, procedure codes, dates are real and not in the future or before birth, NPI check digit, no duplicate service lines |
 | 835 rules | Service and claim balancing, BPR02 = claims paid minus PLB adjustments, claim status and adjustment group codes, patient responsibility, payee NPI |
 
 ## Setup and run (Windows PowerShell)
@@ -133,7 +134,7 @@ x12-claims-validator/
 ├── samples/
 │   ├── valid/         # 4 clean synthetic files (2 claim files, 2 payment files)
 │   └── invalid/       # 19 files, each broken in one way
-├── tests/             # 262 pytest tests
+├── tests/             # 272 pytest tests
 ├── docs/
 │   ├── RULES.md
 │   ├── TEST_PLAN.md
@@ -147,7 +148,7 @@ x12-claims-validator/
 - **Boundary values** for dates (leap day `20000229` passes, `19990229` fails, a service date on the file's creation day passes and the next day fails), times (`2359` passes, `2400` fails) and NPIs (the right check digit passes, one off fails).
 - **Balancing as a decision table.** Each 835 level (service, claim, payment) is broken on its own, so each failure shows up at only one level.
 - **Sample files** give an end-to-end check: every valid sample must pass with no warnings, and every invalid sample must fail with exactly the expected code and nothing else. The sample 835 pays the claim in the sample 837.
-- **Mutation check.** Switching off the claim total, NPI, segment count and claim balance checks was confirmed to make tests fail, so the tests do detect broken rules.
+- **Mutation check.** Switching off the claim total, NPI, segment count, claim balance and duplicate service line checks was confirmed to make tests fail, so the tests do detect broken rules.
 
 Details: [test plan](docs/TEST_PLAN.md) · [results](docs/TEST_RESULTS.md).
 
