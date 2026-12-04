@@ -152,6 +152,16 @@ x12-claims-validator/
 
 Details: [test plan](docs/TEST_PLAN.md) · [results](docs/TEST_RESULTS.md).
 
+## What I learned
+
+- **An X12 file is envelopes inside envelopes.** ISA/IEA wraps GS/GE, which wraps ST/SE, and each pair has to agree on its control number and counts. One wrong count and the clearinghouse rejects the whole file.
+- **The separators aren't fixed.** The ISA segment is fixed width, so the tool reads the `*`, `:` and `~` from it instead of assuming them.
+- **An 837P is a tree.** HL segments link the billing provider, subscriber and patient, and each claim has to sit under the right level.
+- **Most denials are about details, not format.** A total that doesn't match its lines, a date after the file was made, a diagnosis pointer to nothing, or the same procedure billed twice on one day.
+- **An 835 has to balance at three levels:** line, claim and payment. Testing each level on its own taught me how adjustment codes like CO and PR explain the money that wasn't paid.
+- **Error or warning is a real decision.** A duplicate line can be a legitimate repeat (modifier 76 or 91), so it's a warning. A claim total that doesn't add up is always an error.
+- **My QA habits carried over.** Boundary values on dates, one test per rule, and switching a rule off to prove its tests fail.
+
 ## Data
 
 All files are synthetic. Names like `TESTPATIENT, ALEX`, member IDs like `MBR100234`, the
